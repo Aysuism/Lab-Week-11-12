@@ -1,0 +1,69 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: order-service
+  datasource:
+    url: jdbc:postgresql://localhost:5433/lab
+    username: app
+    password: apppass
+  sql:
+    init:
+      mode: always
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: order-group
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      properties:
+        session.timeout.ms: 10000
+        heartbeat.interval.ms: 3000
+    listener:
+      ack-mode: manual
+
+app:
+  topic: orders
+  crash-before-ack: false   # Task 3a and 3b
+  idempotent: true         # Task 3b
+  random-delay-ms: 0        # Task 2
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,circuitbreakers,circuitbreakerevents,retries,retryevents
+
+payment:
+  url: http://localhost:8081
+  connect-timeout-ms: 1000     # Task 4: first 0 (no timeout), then 1000
+  read-timeout-ms: 2000        # Task 4: first 0 (no timeout), then 2000
+
+resilience4j:
+  retry:
+    retry-aspect-order: 2                      # NEW: retry is INSIDE
+    instances:
+      payment:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        ignore-exceptions:
+          - org.springframework.web.client.HttpClientErrorException$BadRequest
+  circuitbreaker: # NEW (whole block)
+    circuit-breaker-aspect-order: 1            # circuit breaker is OUTSIDE
+    instances:
+      payment:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        register-health-indicator: true
+        ignore-exceptions:
+          - org.springframework.web.client.HttpClientErrorException$BadRequest

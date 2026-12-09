@@ -1,0 +1,13 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: payment-service
+  datasource:
+    url: jdbc:postgresql://localhost:5433/lab
+    username: app
+    password: apppass
+  sql:
+    init:
+      mode: always
